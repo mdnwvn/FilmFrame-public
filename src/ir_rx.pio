@@ -1,0 +1,43 @@
+; Modified Apple-semi-compliant NEC IR reciever on a 10us clock period state machine
+;
+; Based on a samsung reciever by mcuapplab
+; https://mcuapplab.blogspot.com/2022/11/raspberry-pi-pico-pioprogrammable-io_15.html
+
+.program ir_rx
+start:
+mov isr, NULL
+set x, 31                   ; Counter to get 9ms (32 * 28 * 10us = 8960)
+start_pulse:
+jmp pin start
+jmp x--, start_pulse [26]
+
+; TODO: Repeat pulse detection by duplicating the following around the expected 
+; repeat pulse signal but with shorter durations.
+
+wait 1 pin 0
+set x, 31
+mov isr, NULL               ; Clear the ISR before we start evaluating the start gap. 
+start_gap:
+in pins, 1
+mov y, isr
+jmp !y  start               ; There might be a reliability optimization by repeating the
+jmp pin start_gap [10]      ; in-mov-jmp code block to replace 9 of the delay cycles here.
+
+mov isr, NULL
+
+set x, 31
+bit_loop:
+wait 1 pin 0
+nop [31]
+nop [31] 
+in pins, 1 
+wait 0 pin 0
+jmp x--, bit_loop
+push
+irq 0
+
+wait 1 pin 0
+wait_stop:
+jmp pin, wait_stop
+
+wait 0 irq 0
